@@ -1,0 +1,308 @@
+{
+  "name": "Cloudflare Radar Security Alerts",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Cloudflare Radar Security Alerts\n\n### How it works\n\n1. The workflow polls the Cloudflare Zero-wire RSS feed for new advisories and sets the list of topics to watch.\n2. It extracts the CVE ID, severity, and CVSS score, identifies matching topics, and keeps only critical advisories that match.\n3. It records CVE IDs and matched topics in n8n execution data and passes qualifying items to a placeholder that does not send alerts on its own.\n\n### Setup steps\n\n- - [ ] Verify the feed URL and polling interval in the Cloudflare Zero-wire RSS trigger.\n- - [ ] Set the topics to monitor in Edit topics and confirm that Keep critical matches applies your intended severity criteria.\n- - [ ] To receive alerts, replace the placeholder with a notification node and configure its credentials and destination.\n- - [ ] Test with a matching advisory, then activate the workflow.\n\n### Customization\n\nAdjust the topic list or severity filter to control which advisories reach the output branches.",
+        "height": 816,
+        "width": 480
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -224,
+        -80
+      ],
+      "id": "65e1e298-940a-491b-9964-212b12d2efc3",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "## Read feed and set topics\n\nPolls the RSS feed for new advisories and defines the topics to monitor.",
+        "height": 304,
+        "width": 432,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        336,
+        176
+      ],
+      "id": "a270ad73-3595-4e3b-a37d-fa3eeaa2a199",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "## Match and filter advisories\n\nExtracts CVE and severity details, matches advisories to monitored topics, and keeps critical matches.",
+        "height": 320,
+        "width": 432,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        816,
+        144
+      ],
+      "id": "6c4809c6-3c4c-474b-9c6a-6d18705bbcc0",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "content": "## Index and route matches\n\nRecords CVE IDs and matched topics in execution data and routes qualifying items to a no-op placeholder for a future integration.",
+        "height": 544,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1296,
+        -80
+      ],
+      "id": "29b80dc9-84ff-4fdc-b021-e903d37238c2",
+      "name": "Sticky Note3"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "field-topics",
+              "name": "topics",
+              "type": "string",
+              "value": "Firefox, PostgreSQL, Node.js"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "a08e40e7-b275-4d2e-8207-f069efaff1d0",
+      "name": "Set Topics to Monitor",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        624,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "field-cveId",
+              "name": "cveId",
+              "type": "string",
+              "value": "={{ String($json.guid ?? '').match(/^CVE-\\d{4}-\\d{4,}$/i)?.[0]?.toUpperCase() ?? '' }}"
+            },
+            {
+              "id": "field-severity",
+              "name": "severity",
+              "type": "string",
+              "value": "={{ ($json.categories ?? []).map(category => typeof category === 'string' ? category : category?._ ?? '').find(value => typeof value === 'string' && value.toLowerCase() === 'critical') ?? '' }}"
+            },
+            {
+              "id": "field-cvss",
+              "name": "cvss",
+              "type": "string",
+              "value": "={{ String($json['content:encodedSnippet'] ?? '').match(/\\bCVSS\\s*([\\d.]+)?\\s*score:\\s*(10(?:\\.0)?|[0-9](?:\\.[0-9])?)(?![\\d.])/i)?.[0] ?? '' }}"
+            },
+            {
+              "id": "field-matchedTopics",
+              "name": "matchedTopics",
+              "type": "string",
+              "value": "={{ (() => {\n  const title = String($json.title ?? '').replace(/^CVE-\\d{4}-\\d+:\\s*/i, '');\n  const subject = title.split(/:\\s|[—–]|\\s+-\\s+|\\b(?:before|prior to|through|versions?|via|when|using|running on)\\b/i, 1)[0];\n  const terms = String($json.topics ?? '').split(/[,\\r\\n]+/).map(term => term.trim()).filter(Boolean);\n  return terms.filter((term, index) => {\n    const first = terms.findIndex(other => other.toLowerCase() === term.toLowerCase());\n    if (first !== index) return false;\n    const literal = term.replace(/[.*+?^$\\x7B\\x7D()|[\\]\\\\]/g, '\\\\$&');\n    return new RegExp('(^|[^a-z0-9])' + literal + '(?=$|[^a-z0-9])', 'i').test(subject);\n  }).join(', ');\n})() }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "edceefce-04e9-458c-a462-ce5e23dc2e7b",
+      "name": "Set CVE Details and Topic Matches",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        864,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "has-cve",
+              "leftValue": "={{ $json.cveId }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "has-topic",
+              "leftValue": "={{ $json.matchedTopics }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "is-critical",
+              "leftValue": "={{ $json.severity }}",
+              "rightValue": "critical",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "4176dc44-553c-4288-862e-f04ad6f42d24",
+      "name": "Filter Critical Advisory Matches",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.4,
+      "position": [
+        1104,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "dataToSave": {
+          "values": [
+            {
+              "key": "cve",
+              "value": "={{ $json.cveId }}"
+            },
+            {
+              "key": "topics",
+              "value": "={{ $json.matchedTopics.slice(0, 128) }}"
+            }
+          ]
+        }
+      },
+      "id": "b1967a67-f9a1-40a7-ba68-a777a1be2541",
+      "name": "Index CVE and Matched Topics",
+      "type": "n8n-nodes-base.executionData",
+      "typeVersion": 1.1,
+      "position": [
+        1344,
+        128
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyX",
+              "value": 5,
+              "unit": "minutes"
+            }
+          ]
+        },
+        "feedUrl": "https://radar.cloudflare.com/zero-wire/cves/feed?severity=critical"
+      },
+      "id": "eb950194-6548-484e-bdb1-952ebf88862c",
+      "name": "Cloudflare Zero-Wire RSS Trigger",
+      "type": "n8n-nodes-base.rssFeedReadTrigger",
+      "typeVersion": 1,
+      "position": [
+        384,
+        304
+      ]
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1344,
+        304
+      ],
+      "id": "7e3175f9-2dec-45ea-99c4-75f48effa542",
+      "name": "Critical Alert Handoff Placeholder"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Set Topics to Monitor": {
+      "main": [
+        [
+          {
+            "node": "Set CVE Details and Topic Matches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set CVE Details and Topic Matches": {
+      "main": [
+        [
+          {
+            "node": "Filter Critical Advisory Matches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Critical Advisory Matches": {
+      "main": [
+        [
+          {
+            "node": "Index CVE and Matched Topics",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Critical Alert Handoff Placeholder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cloudflare Zero-Wire RSS Trigger": {
+      "main": [
+        [
+          {
+            "node": "Set Topics to Monitor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "57b90de4-e8a0-42ff-bcb2-b5ef3b1b5850",
+  "meta": {
+    "instanceId": "182d963a669c61f3263b57c2794a7741223a59a7fdad2d911c616c1589bd5e87"
+  },
+  "nodeGroups": [],
+  "id": "xOeTuG4qOBpJXF75",
+  "tags": []
+}
