@@ -6,20 +6,7 @@ Track new critical CVEs for the software you use. This n8n workflow checks Cloud
 
 ## Workflow preview
 
-```mermaid
-flowchart LR
-    rss["Zero Wire RSS<br/>Every 5 minutes"] --> topics["Set topics<br/>Your software watchlist"]
-    topics --> details["Extract CVE details<br/>and match topics"]
-    details --> filter{"Critical advisory<br/>and topic match?"}
-    filter -->|Kept| index["Index CVE and<br/>topics in n8n"]
-    filter -->|Kept| handoff["Alert handoff<br/>Your destination"]
-    classDef source fill:#fff0dd,stroke:#a34f13,color:#572507
-    classDef match fill:#ede9ff,stroke:#7257ae,color:#33205b
-    classDef output fill:#dff4ef,stroke:#2d7765,color:#164338
-    class rss source
-    class topics,details,filter match
-    class index,handoff output
-```
+[![Screenshot of the Cloudflare Zero Wire workflow in n8n](./docs/workflow-screenshot.jpg)](./docs/workflow-screenshot.jpg)
 
 ## Quick start
 
